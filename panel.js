@@ -1,5 +1,6 @@
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 // Link privado: panel.html#llave=… Se guarda en este dispositivo y se saca de la dirección. La base compara su huella, nunca la llave
+const INVITADO = location.hash.includes('llave=');
 const LLAVE = (() => { const k = 'elece-llave', h = new URLSearchParams(location.hash.slice(1)).get('llave'); try { if (h) localStorage.setItem(k, h); } catch {} if (h) history.replaceState(null, '', location.pathname + location.search); try { return h || localStorage.getItem(k) || ''; } catch { return h || ''; } })();
 const DEMO = !SB, db = DEMO ? null : supabase.createClient(SB, SBKEY, LLAVE ? { global: { headers: { 'x-llave': LLAVE } } } : {});
 const plata = n => '$ ' + Math.round(n || 0).toLocaleString('es-AR');
@@ -70,38 +71,47 @@ const datos = DEMO ? {
 
 // Ingreso
 let factor = null, conLlave = false;
-const vista = v => { ['vLogin', 'vMfa', 'vNo', 'vApp'].forEach(x => $('#' + x).hidden = x !== v); $('#salir').hidden = DEMO || conLlave || v === 'vLogin'; };
+const vista = v => { ['vLogin', 'vApp'].forEach(x => $('#' + x).hidden = x !== v); $('#salir').hidden = $('#nueva').hidden = DEMO || v === 'vLogin'; };
 async function arrancar() {
-  if (DEMO) { $('#prueba').hidden = false; $('#fpass').hidden = true; } else if (LLAVE && await db.rpc('es_admin').then(({ data, error }) => { if (error) throw error; return data; }).catch(() => { avisar('No se pudo conectar. Recargá la página.'); return false; })) { conLlave = true; $('#fpass').hidden = true; } else {
-    const { data: { session } } = await db.auth.getSession(); if (!session) return vista('vLogin');
-    $('#quien').textContent = session.user.email;
-    const { data: esta, error } = await db.rpc('en_lista_admin'); if (error) { vista('vLogin'); return avisar('No se pudo conectar. Probá de nuevo.'); }
-    if (!esta) return vista('vNo');
-    const { data: n } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (n?.currentLevel !== 'aal2') return codigo(n?.nextLevel === 'aal2');
+  if (DEMO) $('#prueba').hidden = false;
+  else {
+    conLlave = !!LLAVE && await db.rpc('es_admin').then(({ data, error }) => { if (error) throw error; return data; }).catch(() => { avisar('No se pudo conectar. Recargá la página.'); return false; });
+    if (!conLlave) return formulario(false);
+    if (INVITADO) return formulario(true);
   }
+  await entrarPanel();
+}
+async function entrarPanel() {
   if (!DEMO) try { localStorage.setItem('elece-nocontar', '1'); } catch {} // las visitas de quien administra no cuentan
   vista('vApp');
   try { AJ = await datos.ajustes(); for (const e of $('#faj').elements) if (e.name) e.value = AJ[e.name] || ''; } catch { avisar('No se pudieron cargar los ajustes.'); }
   await cargarPropios(); await traer(); if (!DEMO) ofrecerSubir();
 }
-async function codigo(tiene) {
-  vista('vMfa'); $('#mqr').hidden = tiene;
-  const { data: f, error: e1 } = await db.auth.mfa.listFactors(); if (e1) return $('#fMfa .msg').textContent = 'No se pudo conectar. Recargá la página.';
-  if (tiene) { factor = f.totp[0].id; $('#mtxt').textContent = 'Abrí tu app autenticadora y escribí el código de Elecé.'; }
-  else {
-    for (const x of f.all.filter(x => x.status !== 'verified')) await db.auth.mfa.unenroll({ factorId: x.id });
-    const { data, error } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Panel Elecé', issuer: 'Elecé' });
-    if (error) return $('#fMfa .msg').textContent = 'No se pudo preparar el código. Recargá la página.';
-    factor = data.id; $('#mtit').textContent = 'Activá el código de seguridad'; $('#mtxt').textContent = 'Es una sola vez. Instalá Google Authenticator, tocá +, escaneá este QR y escribí el código que aparece.';
-    $('#mimg').src = data.totp.qr_code; $('#msec').textContent = data.totp.secret;
-  }
-  $('#mcod').focus();
+// Usuario y clave. Crear una cuenta solo se puede habiendo entrado (el link privado es la invitación)
+let creando = false;
+function formulario(crear) {
+  creando = crear; vista('vLogin'); const f = $('#fLogin'); f.reset(); $('.msg', f).textContent = '';
+  $('#lrep').hidden = !crear; $('#lpass2').required = crear; $('#lpass').autocomplete = crear ? 'new-password' : 'current-password'; $('#lpass').minLength = crear ? 10 : 0;
+  $('#ltxt').textContent = crear ? 'Elegí tu usuario y una clave de 10 caracteres o más.' : 'Entrá con tu usuario y tu clave.';
+  $('#lboton').textContent = crear ? 'Crear cuenta' : 'Entrar'; $('#lcambiar').textContent = crear ? 'Ahora no' : 'Crear cuenta';
 }
-$('#fLogin').onsubmit = async e => { e.preventDefault(); const m = $('#fLogin .msg'); m.textContent = 'Entrando…'; const { error } = await db.auth.signInWithPassword({ email: $('#lmail').value.trim(), password: $('#lpass').value }); m.textContent = error ? 'El mail o la contraseña no coinciden.' : ''; if (!error) arrancar(); };
-$('#blink').onclick = async () => { const m = $('#fLogin .msg'), email = $('#lmail').value.trim(); if (!email) return m.textContent = 'Escribí tu mail primero.'; const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.href.split('#')[0] } }); m.textContent = error ? 'No se pudo mandar el link. Esperá un rato y probá de nuevo.' : 'Listo: revisá tu mail y tocá el link.'; };
-$('#fMfa').onsubmit = async e => { e.preventDefault(); const m = $('#fMfa .msg'); m.textContent = 'Verificando…'; const { error } = await db.auth.mfa.challengeAndVerify({ factorId: factor, code: $('#mcod').value.replace(/\D/g, '') }); m.textContent = error ? 'El código no coincide o venció. Probá con el que aparece ahora.' : ''; if (!error) arrancar(); };
-$('#salir').onclick = async () => { await db.auth.signOut(); location.reload(); };
+$('#lcambiar').onclick = async () => {
+  if (creando) return conLlave ? entrarPanel() : formulario(false);
+  if (conLlave) return formulario(true);
+  $('#fLogin .msg').textContent = 'Para crear tu cuenta, abrí el link de invitación que te mandaron.';
+};
+$('#nueva').onclick = () => formulario(true);
+const ERRORES = { no: 'El usuario o la clave no son correctos.', espera: 'Demasiados intentos. Probá de nuevo en 15 minutos.', existe: 'Ese usuario ya existe. Elegí otro.', usuario: 'El usuario necesita entre 2 y 40 caracteres.', clave: 'La clave necesita entre 10 y 72 caracteres.', permiso: 'Para crear tu cuenta, abrí el link de invitación.' };
+$('#fLogin').onsubmit = async e => {
+  e.preventDefault(); const m = $('#fLogin .msg'), u = $('#lusu').value, c = $('#lpass').value;
+  if (creando && c !== $('#lpass2').value) return m.textContent = 'Las claves no coinciden.';
+  m.textContent = 'Un momento…';
+  const { data, error } = await db.rpc(creando ? 'crear_cuenta' : 'entrar', { u, c });
+  if (error || data?.e !== 'ok') return m.textContent = ERRORES[data?.e] || 'No se pudo conectar. Probá de nuevo.';
+  try { localStorage.setItem('elece-llave', data.llave); } catch { return m.textContent = 'Este navegador no deja guardar la sesión.'; }
+  location.reload();
+};
+$('#salir').onclick = async () => { await db.rpc('salir'); try { localStorage.removeItem('elece-llave'); } catch {} location.reload(); };
 
 $('#tabs').onclick = async e => {
   const v = e.target.dataset.v; if (!v) return;
@@ -202,5 +212,4 @@ $('#prods').onchange = async e => {
 };
 // Ajustes
 $('#faj').onsubmit = async e => { e.preventDefault(); const o = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, v.trim()])); try { await datos.guardarAjustes(o); Object.assign(AJ, o); $('#faj .msg').textContent = 'Guardado.'; } catch { $('#faj .msg').textContent = 'No se pudo guardar.'; } };
-$('#fpass').onsubmit = async e => { e.preventDefault(); const m = $('#fpass .msg'); if ($('#p1').value !== $('#p2').value) return m.textContent = 'Las contraseñas no coinciden.'; const { error } = await db.auth.updateUser({ password: $('#p1').value }); m.textContent = error ? 'No se pudo cambiar. Probá con otra.' : 'Contraseña cambiada.'; if (!error) e.target.reset(); };
 $('#copia').onclick = async () => { try { const o = { creado: new Date().toISOString(), pedidos: await datos.pedidos(), productos: await datos.productos(), ajustes: await datos.ajustes(), propios: await datos.compras('propios'), clientes: await datos.compras('clientes'), proveedores: await datos.compras('proveedores'), gastos: await datos.compras('gastos'), costos: await datos.compras('costos') }, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })); a.download = `elece-copia-${o.creado.slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href); } catch { avisar('No se pudo preparar la copia.'); } };
