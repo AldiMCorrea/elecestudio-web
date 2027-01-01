@@ -76,3 +76,4 @@ header{position:sticky;top:0;z-index:5;background:#f6efe39e;-webkit-backdrop-fil
 /* Librería */
 #libl .lib{display:grid;grid-template-columns:64px 1fr 130px 130px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #8883}#libl img,#libl i{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px}#libl strong,#libl small,#libl em{display:block}#libl em{font-style:normal;font-weight:600}#libl em.mal{color:#b3261e}#libl input{width:100%}#libm{width:90px}
 @media(max-width:700px){#libl .lib{grid-template-columns:64px 1fr 1fr}#libl .lib>div{grid-column:2/-1}#libl label:first-of-type{grid-column:2}}
+#libl .sug .usar{min-height:32px;padding:2px 12px;font-size:13px;margin-left:6px}
