@@ -31,9 +31,9 @@
   try { margen.value = localStorage.getItem('elece-margen') || 70; } catch { margen.value = 70; }
   const sugerido = p => p.costo && +margen.value > 0 ? redondo(p.costo * (1 + +margen.value / 100)) : p.referencia || 0;
   function aviso(p) {
-    const s = sugerido(p); if (!s) return '';
+    const calc = ' <button type="button" class="b linea calc">Calculadora</button>', s = sugerido(p); if (!s) return calc.trim();
     const porque = p.costo ? `costo + ${+margen.value}%${p.referencia && s > Math.max(p.referencia, p.referencia_max || 0) ? ', más caro que la referencia' : ''}` : 'igual a la referencia';
-    return `Precio sugerido: ${plata(s)} (${porque})${p.precio === s ? '' : ' <button type="button" class="b linea usar">Usar</button>'}`;
+    return `Precio sugerido: ${plata(s)} (${porque})${p.precio === s ? '' : ' <button type="button" class="b linea usar">Usar</button>'}${calc}`;
   }
   const campo = (p, k, t) => `<label>${t}<input type="number" min="1" step="1" inputmode="numeric" data-k="${k}" value="${p[k] ?? ''}"></label>`;
   function pintar() {
@@ -48,7 +48,30 @@
     if (v !== null && !(v > 0 && v <= 50000000)) { avisar('Tiene que ser un número mayor que cero.'); e.target.value = p[k] ?? ''; return; }
     try { await guardar(p.id, { [k]: v }); p[k] = v; $('.sug', f).innerHTML = aviso(p); const em = $('em', f); em.textContent = ganancia(p); em.className = p.precio && p.costo && p.precio <= p.costo ? 'mal' : ''; avisar('Guardado.'); } catch { avisar('No se pudo guardar.'); e.target.value = p[k] ?? ''; }
   };
+  // Calculadora: de cuánto se pagó a cuánto venderlo
+  const dlg = document.createElement('dialog'); dlg.id = 'libcal';
+  const ent = (n, t, extra = '') => `<label>${t}<input name="${n}" type="number" min="0" step="any" inputmode="decimal" ${extra}></label>`;
+  dlg.innerHTML = `<form method="dialog"><h2>Calculadora de precio</h2><p id="calp"></p>${ent('pago', 'Cuánto pagaste ($)')}${ent('unid', 'Por cuántas unidades', 'placeholder="1"')}${ent('extra', 'Otros gastos por unidad ($): envío, bolsa')}${ent('gan', 'Ganancia que querés (%)')}${ent('com', 'Comisión del cobro (%): tarjeta, Mercado Pago', 'max="90"')}<p id="calr" aria-live="polite"></p><button type="button" class="b" id="calusar">Usar este precio</button><button class="b linea">Cerrar</button></form>`;
+  document.body.append(dlg);
+  const form = $('form', dlg); let actual = null;
+  function cuenta() {
+    const v = n => +form.elements[n].value || 0, costo = Math.round(v('pago') / (v('unid') || 1)), base = costo + v('extra'), com = Math.min(v('com'), 90) / 100;
+    const precio = costo > 0 ? Math.ceil(base * (1 + v('gan') / 100) / (1 - com) / 10) * 10 : 0, queda = Math.round(precio * (1 - com) - base);
+    $('#calr').innerHTML = precio ? `Costo por unidad: ${plata(costo)}<br><strong>Precio de venta: ${plata(precio)}</strong><br>Te quedan ${plata(queda)} por unidad${actual.referencia ? `<br>Referencia: ${plata(actual.referencia)}` : ''}` : 'Poné cuánto pagaste.';
+    $('#calusar').disabled = !(costo > 0 && precio > 0 && precio <= 50000000);
+    return { costo, precio };
+  }
+  form.oninput = cuenta; form.onsubmit = null;
+  function abrir(p) {
+    actual = p; form.reset(); $('#calp').textContent = p.n;
+    form.elements.pago.value = p.costo ?? ''; form.elements.gan.value = margen.value || 70; cuenta(); dlg.showModal();
+  }
+  $('#calusar').onclick = async () => {
+    const c = cuenta();
+    try { await guardar(actual.id, c); Object.assign(actual, c); dlg.close(); pintar(); avisar('Guardado.'); } catch { avisar('No se pudo guardar.'); }
+  };
   lista.onclick = e => {
+    if (e.target.classList.contains('calc')) return abrir(P.find(x => x.id === e.target.closest('.lib').dataset.id));
     if (!e.target.classList.contains('usar')) return;
     const f = e.target.closest('.lib'), i = $('[data-k="precio"]', f); i.value = sugerido(P.find(x => x.id === f.dataset.id)); i.dispatchEvent(new Event('change', { bubbles: true }));
   };

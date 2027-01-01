@@ -77,3 +77,5 @@ header{position:sticky;top:0;z-index:5;background:#f6efe39e;-webkit-backdrop-fil
 #libl .lib{display:grid;grid-template-columns:64px 1fr 130px 130px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #8883}#libl img,#libl i{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px}#libl strong,#libl small,#libl em{display:block}#libl em{font-style:normal;font-weight:600}#libl em.mal{color:#b3261e}#libl input{width:100%}#libm{width:90px}
 @media(max-width:700px){#libl .lib{grid-template-columns:64px 1fr 1fr}#libl .lib>div{grid-column:2/-1}#libl label:first-of-type{grid-column:2}}
 #libl .sug .usar{min-height:32px;padding:2px 12px;font-size:13px;margin-left:6px}
+#libl .sug .calc{min-height:32px;padding:2px 12px;font-size:13px;margin-left:6px}
+#libcal{width:min(420px,calc(100vw - 32px));border:0;border-radius:20px;padding:22px}#libcal::backdrop{background:#0006}#libcal label{display:block;margin-top:10px}#libcal input{width:100%;box-sizing:border-box}#libcal #calr{margin:16px 0;line-height:1.6}#libcal #calr strong{font-size:24px}#libcal .b{width:100%;margin-top:8px}
