@@ -72,3 +72,7 @@ header{position:sticky;top:0;z-index:5;background:#f6efe39e;-webkit-backdrop-fil
 
 /* Precio de mercado */
 .mer{margin-top:4px;font-size:15px}.mer summary{cursor:pointer;padding:4px 0;color:var(--nota);display:flex;flex-wrap:wrap;gap:2px 8px;list-style:none}.mer summary::-webkit-details-marker{display:none}.mer summary u{text-underline-offset:3px}.mer summary b{color:var(--tinta,inherit);font-variant-numeric:tabular-nums}.mer p{margin:4px 0;max-width:62ch}.mer ul{list-style:none;margin:0;padding:0 0 6px;display:flex;flex-wrap:wrap;gap:4px 18px}.mer li{font-variant-numeric:tabular-nums}.mer a{color:inherit;text-underline-offset:3px;display:inline-block;padding:4px 0}.pr:has(.mer[open]){align-items:start}
+
+/* Librería */
+#libl .lib{display:grid;grid-template-columns:64px 1fr 130px 130px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #8883}#libl img,#libl i{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px}#libl strong,#libl small,#libl em{display:block}#libl em{font-style:normal;font-weight:600}#libl em.mal{color:#b3261e}#libl input{width:100%}#libm{width:90px}
+@media(max-width:700px){#libl .lib{grid-template-columns:64px 1fr 1fr}#libl .lib>div{grid-column:2/-1}#libl label:first-of-type{grid-column:2}}

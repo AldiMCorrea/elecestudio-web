@@ -115,7 +115,7 @@ $('#salir').onclick = async () => { await db.rpc('salir'); try { localStorage.re
 
 $('#tabs').onclick = async e => {
   const v = e.target.dataset.v; if (!v) return;
-  $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); ['taller', 'pedidos', 'elece', 'precios', 'clientes', 'visitas', 'proveedores', 'gastos', 'costos', 'ajustes'].forEach(x => $('#' + x).hidden = x !== v);
+  $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); ['taller', 'pedidos', 'elece', 'precios', 'libreria', 'clientes', 'visitas', 'proveedores', 'gastos', 'costos', 'ajustes'].forEach(x => $('#' + x).hidden = x !== v);
   if (['elece', 'clientes', 'proveedores', 'gastos', 'costos'].includes(v)) verCompras(v); if (v === 'visitas') verVisitas();
   if (v === 'precios' && !PROD.length) try { PROD = await datos.productos(); pintarProds(); } catch { avisar('No se pudieron cargar los productos.'); }
 };
